@@ -5,16 +5,17 @@ import sys
 from calendar import monthrange
 from datetime import date
 from functools import lru_cache
-from math import erf, exp, log, sqrt
+from math import ceil, erfc, exp, isfinite, log, sqrt
 from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+VERSION = "Moment-matched binomial v2"
 LIB = Path(__file__).with_name(
-    "lattice.dll" if sys.platform == "win32" else "lattice.so"
+    "lattice_v2.dll" if sys.platform == "win32" else "lattice_v2.so"
 )
-native = c.CDLL(str(LIB)).price
+native = c.CDLL(str(LIB)).vest_price
 native.argtypes = [c.c_double] * 5 + [c.c_int] * 2 + [c.c_double] * 2 + [c.c_int]
 native.restype = c.c_double
 
@@ -33,8 +34,8 @@ class Grant(BaseModel):
     scheme: str = Field(default="ESOP 2026", min_length=1, max_length=50)
     start: date = Field(ge=date(1990, 1, 1), le=date(2080, 1, 1))
     units: int = Field(gt=0, le=100000000)
-    spot: float = Field(gt=0, le=1e7)
-    strike: float = Field(gt=0, le=1e7)
+    spot: float = Field(ge=1e-8, le=1e7)
+    strike: float = Field(ge=1e-8, le=1e7)
     rate: float = Field(default=6.5, ge=0, le=30)
     dividend: float = Field(default=0, ge=0, le=30)
     vol: float = Field(default=35, ge=1, le=200)
@@ -71,8 +72,19 @@ class Grant(BaseModel):
         return self
 
 
+def grid_size(rate, vol, dividend, term, vest):
+    # Refine for long terms and large drift relative to volatility.
+    months = term - vest
+    minimum = ceil(1.25 * months / 12 * ((rate - dividend) / vol) ** 2)
+    return min(2400, max(384, 10 * months, minimum))
+
+
 @lru_cache(60000)
-def unit(spot, strike, rate, vol, dividend, term, vest, gate, multiple):
+def unit(spot, strike, rate, vol, dividend, term, vest, gate, multiple, *, steps=None):
+    if steps is None:
+        steps = grid_size(rate, vol, dividend, term, vest)
+    if not 1 <= steps <= 2400:
+        raise ValueError("Use between 1 and 2400 post-vest steps.")
     v = native(
         spot,
         strike,
@@ -83,11 +95,11 @@ def unit(spot, strike, rate, vol, dividend, term, vest, gate, multiple):
         vest,
         gate,
         multiple,
-        4,
+        steps,
     )
-    if v < 0:
+    if not isfinite(v) or v < 0:
         raise ValueError(
-            "Invalid lattice probability. Check volatility and yield inputs."
+            "Invalid lattice inputs or probability. Check volatility, yields and grid size."
         )
     return v
 
@@ -98,7 +110,7 @@ def bs(g):
     d = (log(g.spot / g.strike) + (g.rate - g.dividend) * t / 100) / s + s / 2
 
     def normal(x):
-        return (1 + erf(x / sqrt(2))) / 2
+        return erfc(-x / sqrt(2)) / 2
 
     return g.spot * exp(-g.dividend * t / 100) * normal(d) - g.strike * exp(
         -g.rate * t / 100
@@ -143,6 +155,15 @@ def analyse(g, asof, policy="Ind AS 102", curve=None):
                 "month": m,
                 "date": day.isoformat(),
                 "units": q,
+                "post_vest_steps": 0
+                if m == g.term
+                or g.multiple == 1
+                or (
+                    g.condition == "Market"
+                    and g.multiple > 0
+                    and g.target >= g.multiple * g.strike
+                )
+                else grid_size(g.rate, g.vol, g.dividend, g.term, m),
                 "price": v,
                 "value": v * q,
             }
@@ -190,6 +211,7 @@ def analyse(g, asof, policy="Ind AS 102", curve=None):
         )
         last = current
     return {
+        "engine": VERSION,
         "price": fv / g.units,
         "value": fv,
         "cost": last,

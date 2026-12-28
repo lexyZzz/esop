@@ -935,7 +935,7 @@ function Lab({ today, open }) {
           <>
             <section className="panel">
               <div className="between">
-                <h2>Binomial lattice</h2>
+                <h2>{r.engine || "Binomial lattice"}</h2>
                 <button
                   className="link"
                   onClick={() =>
@@ -1323,11 +1323,12 @@ function Guide() {
     <section className="panel prose">
       <h2>Model scope</h2>
       <p>
-        Equity-settled calls in INR. The Cox–Ross–Rubinstein tree uses four
-        steps per month, continuous yields, a user-specified term and optimal
-        American exercise after vesting. A positive exercise multiple forces
-        exercise at that multiple of strike. Black–Scholes provides a European
-        comparison only.
+        Equity-settled calls in INR. Version 2 integrates the share price
+        distribution at vesting and uses a moment-matched binomial tree for
+        optimal American exercise after vesting. A positive exercise multiple
+        forces exercise when the share price reaches that multiple of strike.
+        The model approximates continuous monitoring. Yields are continuously
+        compounded. Black–Scholes provides a European comparison only.
       </p>
       <h3>Vesting and conditions</h3>
       <p>

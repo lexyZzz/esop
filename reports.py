@@ -37,7 +37,7 @@ def pdf(entries, space, asof, policy):
         label(
             36,
             32,
-            "Planning estimate for review    /    CRR v1, 4 steps per month    /    Not an audit opinion",
+            "Planning estimate for review    /    Moment-matched binomial v2    /    Not an audit opinion",
             8,
         )
         label(527, 32, f"{c.getPageNumber():02d}", 9, True, green)

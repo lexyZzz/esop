@@ -175,6 +175,26 @@ class API(unittest.TestCase):
         r = self.client.post("/api/peers", files={"file": ("peer.csv", raw)})
         self.assertAlmostEqual(r.json()["vol"], 22.34, delta=0.01)
 
+    def test_price_api_uses_v2_and_percentage_inputs(self):
+        from engine import VERSION
+
+        award = grant(
+            strike=100,
+            vol=30,
+            rate=5,
+            vest=12,
+            condition="Market",
+            target=120,
+        )
+        result = self.client.post("/api/price", json=award.model_dump(mode="json"))
+        self.assertEqual(result.status_code, 200, result.text)
+        values = result.json()
+        self.assertEqual(values["engine"], VERSION)
+        self.assertEqual(values["parts"][0]["post_vest_steps"], 480)
+        self.assertAlmostEqual(values["price"], 18.58409495, delta=0.005)
+        self.assertAlmostEqual(values["price"], analyse(award, START)["price"])
+        self.assertAlmostEqual(values["value"], award.units * values["price"])
+
     def test_policy(self):
         from unittest.mock import patch
 

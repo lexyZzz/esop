@@ -1,0 +1,3 @@
+-r requirements.txt
+QuantLib==1.44.1
+scipy==1.18.1

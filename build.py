@@ -17,7 +17,7 @@ if sys.platform == "win32":
             "-nostdlib++",
             "lattice.cpp",
             "-o",
-            "lattice.dll",
+            "lattice_v2.dll",
         ],
         check=True,
     )
@@ -31,7 +31,7 @@ else:
             "-O3",
             "lattice.cpp",
             "-o",
-            "lattice.so",
+            "lattice_v2.so",
         ],
         check=True,
     )

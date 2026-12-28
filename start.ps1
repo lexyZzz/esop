@@ -6,7 +6,7 @@ if (-not (Test-Path -LiteralPath ".venv\Scripts\python.exe")) {
     .\.venv\Scripts\python.exe -m pip install -r requirements.txt
     if ($LASTEXITCODE) {throw "Dependency installation failed"}
 }
-if (-not (Test-Path -LiteralPath "lattice.dll")) {
+if (-not (Test-Path -LiteralPath "lattice_v2.dll")) {
     .\.venv\Scripts\python.exe build.py
     if ($LASTEXITCODE) {throw "C++ build failed"}
 }
